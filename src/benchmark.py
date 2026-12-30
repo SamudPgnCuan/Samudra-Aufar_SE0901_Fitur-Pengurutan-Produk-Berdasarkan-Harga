@@ -1,7 +1,7 @@
 """Benchmark Insertion Sort vs Merge Sort pada beberapa ukuran data.
 
 Pengguna menentukan sendiri berapa banyak data set yang diuji dan ukuran masing-masing
-(1 sampai jumlah data asli, yaitu 1465). Setiap data set diuji pada 3 skenario, lalu
+(1 sampai jumlah data asli, yaitu 1465). Setiap data set diuji pada 4 skenario, lalu
 program menampilkan tabel dan grafik.
 
 Jalankan:  python src/benchmark.py                          (input interaktif)
@@ -25,11 +25,12 @@ from sorting import (
 MIN_SIZE = 1
 MAX_DATASETS = 20
 RECOMMENDED_DATASETS = 6  # requirement tugas: minimal 6 ukuran data
-NEARLY_SORTED_FRACTION = 0.95
+NEW_DATA_FRACTION = 0.01  # porsi data baru pada skenario nearly sorted
 TRIALS = 10
 
 SCENARIOS = [
-    "Nearly Sorted (95% terurut + 5% data baru)",
+    "Already Sorted (Best Case)",
+    "Nearly Sorted (99% terurut + 1% data baru)",
     "Random (Average Case)",
     "Reverse Sorted (Worst Case)",
 ]
@@ -45,18 +46,21 @@ def make_sample(dataset: List[Dict], n: int, rng: random.Random) -> List[Dict]:
 
 def build_scenarios(base: List[Dict], merge_sorter: ProductCatalogSorter) -> Dict[str, List[Dict]]:
     n = len(base)
-    split_idx = int(n * NEARLY_SORTED_FRACTION)
+    new_count = min(n, max(1, round(n * NEW_DATA_FRACTION)))  # minimal 1 data baru
+    split_idx = n - new_count
 
-    # 95% data lama diurutkan, 5% data baru ditambahkan di akhir.
+    fully_sorted = merge_sorter.sort_by_cheapest(base)["data"]
+
+    # Data lama diurutkan, sebagian kecil data baru (belum terurut) ditambahkan di akhir.
     # Dua bagian diambil dari `base` yang sama tetapi terpisah, jadi tidak ada duplikat.
     old_sorted = merge_sorter.sort_by_cheapest(base[:split_idx])["data"]
     nearly_sorted = old_sorted + base[split_idx:]
 
-    fully_sorted = merge_sorter.sort_by_cheapest(base)["data"]
     return {
-        SCENARIOS[0]: nearly_sorted,
-        SCENARIOS[1]: base,
-        SCENARIOS[2]: fully_sorted[::-1],
+        SCENARIOS[0]: fully_sorted,
+        SCENARIOS[1]: nearly_sorted,
+        SCENARIOS[2]: base,
+        SCENARIOS[3]: fully_sorted[::-1],
     }
 
 
@@ -129,7 +133,7 @@ def plot_results(rows: List[Dict], output_path: Path, show: bool) -> None:
     max_n = max(r["n"] for r in rows)
     margin = max(1.0, (max_n - min_n) * 0.04, max_n * 0.04)
 
-    fig, axes = plt.subplots(2, 3, figsize=(16, 9))
+    fig, axes = plt.subplots(2, len(SCENARIOS), figsize=(20, 9))
     for col, scenario in enumerate(SCENARIOS):
         subset = [r for r in rows if r["scenario"] == scenario]
         sizes = [r["n"] for r in subset]
